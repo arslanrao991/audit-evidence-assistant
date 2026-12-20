@@ -1,0 +1,31 @@
+[project]
+name = "audit-evidence-assistant"
+version = "0.1.0"
+description = "RAG + agent assistant that answers questions over audit and tax documents with page-level citations, built on Microsoft Foundry and Azure AI Search."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.8",
+    "pypdf>=5.0",
+    "tiktoken>=0.8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "reportlab>=4.2",   # only used to generate the sample PDF
+]
+
+[project.scripts]
+aea-ingest = "audit_assistant.ingest:main"
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
