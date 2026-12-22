@@ -16,6 +16,11 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, 
 
 OUT = Path("data/samples/sample_audit_manual.pdf")
 
+# Each entry: (heading text, heading level, list of paragraphs).
+# Two tricks to exercise the chunker:
+#  - `"..." * 3` repeats a paragraph to make a section long enough that the
+#    chunker may have to split it (try --max-tokens 80 to see the split).
+#  - the special string "TABLE" marks where the materiality table goes.
 SECTIONS = [
     ("1 Introduction", 1, [
         "This manual sets out the audit methodology that engagement teams apply to statutory audits of "
@@ -70,6 +75,8 @@ SECTIONS = [
     ]),
 ]
 
+# The table that pypdf will flatten into a run of words (see chunk 0005 after
+# ingest), and that Document Intelligence will recover properly in Lesson 2.
 TABLE_ROWS = [
     ["Benchmark", "Typical range", "When to use"],
     ["Profit before tax", "5% - 10%", "Profit-oriented entities with stable earnings"],
@@ -80,6 +87,13 @@ TABLE_ROWS = [
 
 
 def header_footer(canvas, doc):
+    """Draw a running header and a page number on every page.
+
+    These are deliberately the kind of boilerplate a real manual has. The
+    extractor must remove them (find_repeated_lines and PAGE_NUMBER in
+    pdf_local.py), otherwise "Internal Use Only" would end up in every chunk.
+    """
+    # saveState/restoreState: change font for this drawing only, then put it back.
     canvas.saveState()
     canvas.setFont("Helvetica", 8)
     canvas.drawString(2 * cm, A4[1] - 1.2 * cm, "Firm Audit Methodology Manual - Internal Use Only")
@@ -89,9 +103,13 @@ def header_footer(canvas, doc):
 
 def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    styles = getSampleStyleSheet()
+    styles = getSampleStyleSheet()  # reportlab's built-in fonts/sizes for headings and body text
+    # reportlab's "platypus" layout engine: you build a list of flowables (the
+    # "story") and it flows them onto pages, wrapping lines and breaking pages.
     story = []
     for i, (heading, level, paragraphs) in enumerate(SECTIONS):
+        # Start every top-level section on a new page, so chunks get different
+        # page numbers and we can check page citations.
         if level == 1 and i > 0:
             story.append(PageBreak())
         story.append(Paragraph(heading, styles["Heading1" if level == 1 else "Heading2"]))
@@ -101,6 +119,7 @@ def main() -> None:
             else:
                 story.append(Paragraph(text.strip(), styles["BodyText"]))
             story.append(Spacer(1, 6))
+    # title= is stored in the PDF metadata; extract_pdf() reads it as the document title.
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, title="Firm Audit Methodology Manual")
     doc.build(story, onFirstPage=header_footer, onLaterPages=header_footer)
     print(f"Wrote {OUT}")
